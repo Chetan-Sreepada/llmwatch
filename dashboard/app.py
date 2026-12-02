@@ -1,3 +1,4 @@
+import hmac
 import os
 from datetime import datetime
 
@@ -9,6 +10,20 @@ import streamlit as st
 DEFAULT_API_URL = os.getenv("LLMWATCH_API_URL", "http://127.0.0.1:8000")
 
 st.set_page_config(page_title="LLMWATCH Dashboard", page_icon="📊", layout="wide")
+
+# ---------- Optional password gate (set DASHBOARD_PASSWORD to turn it on) ----------
+
+DASHBOARD_PASSWORD = os.getenv("DASHBOARD_PASSWORD")
+if DASHBOARD_PASSWORD and not st.session_state.get("authenticated"):
+    st.title("LLMWATCH")
+    entered = st.text_input("Password", type="password")
+    if entered:
+        if hmac.compare_digest(entered.encode(), DASHBOARD_PASSWORD.encode()):
+            st.session_state["authenticated"] = True
+            st.rerun()
+        else:
+            st.error("Wrong password.")
+    st.stop()
 
 
 # ---------- API helpers ----------
@@ -79,7 +94,11 @@ def show_scores(results: list[dict]):
 
 with st.sidebar:
     st.title("LLMWATCH")
-    api_url = st.text_input("API URL", DEFAULT_API_URL).rstrip("/")
+    if os.getenv("LLMWATCH_LOCK_API_URL"):
+        # Deployed: visitors must not be able to point the dashboard at other servers
+        api_url = DEFAULT_API_URL.rstrip("/")
+    else:
+        api_url = st.text_input("API URL", DEFAULT_API_URL).rstrip("/")
     if st.button("Refresh data", width="stretch"):
         st.cache_data.clear()
     st.caption("Data is cached for 5 seconds.")
